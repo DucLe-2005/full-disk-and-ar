@@ -27,3 +27,4 @@ class PredictionRecord(Base):
 
     active_regions: Mapped[list[dict]] = mapped_column(JSON, nullable=False, default=list)
     heatmaps: Mapped[list[dict]] = mapped_column(JSON, nullable=False, default=list)
+    actual_events: Mapped[dict | None] = mapped_column(JSON, nullable=True)

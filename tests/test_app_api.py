@@ -29,6 +29,7 @@ def prediction_record(**overrides):
         "full_disk_image_path": "predictions/1/full.png",
         "active_regions": [{"rank": 1, "probability": 0.91, "crop_box_resized": [32, 64, 95, 127]}],
         "heatmaps": [{"method_name": "Consensus", "image_path": "predictions/1/consensus.png"}],
+        "actual_events": None,
     }
     values.update(overrides)
     return SimpleNamespace(**values)

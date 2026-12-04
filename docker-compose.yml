@@ -151,6 +151,8 @@ services:
         condition: service_completed_successfully
     env_file:
       - .env
+    environment:
+      SOLAR_EVENTS_SERVICE_URL: ${SOLAR_EVENTS_SERVICE_URL:-http://solar-events-api:8000}
     volumes:
       - ./prediction/modeling/full_disk/trained_models:/app/prediction/modeling/full_disk/trained_models:ro
       - ./prediction/modeling/active_region/trained_models:/app/prediction/modeling/active_region/trained_models:ro

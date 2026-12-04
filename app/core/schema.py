@@ -17,3 +17,5 @@ def create_database_schema() -> None:
             connection.execute(text("ALTER TABLE predictions ADD COLUMN observed_at TIMESTAMP"))
         if "is_backfill" not in columns:
             connection.execute(text("ALTER TABLE predictions ADD COLUMN is_backfill BOOLEAN"))
+        if "actual_events" not in columns:
+            connection.execute(text("ALTER TABLE predictions ADD COLUMN actual_events JSON"))

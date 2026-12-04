@@ -119,7 +119,9 @@ services:
   predictor:
     image: ${IMAGE_PREFIX:-ghcr.io/ducle-2005/full-disk-and-ar}-predictor:${IMAGE_TAG:?Set IMAGE_TAG to a published release}
     profiles: [forecast]
-    environment: *prediction-environment
+    environment:
+      <<: *prediction-environment
+      SOLAR_EVENTS_SERVICE_URL: ${SOLAR_EVENTS_SERVICE_URL:-http://solar-events-api:8000}
     depends_on: *prediction-dependencies
 
 volumes:

@@ -55,8 +55,7 @@ def render_actual_flare_overlay(final_hulls_image: bytes, regions: list[dict[str
     try:
         label_font = ImageFont.truetype(LABEL_FONT_PATH, font_size)
     except OSError:
-        # Keep rendering usable for local test environments; the API image
-        # installs DejaVu so production annotations remain anti-aliased.
+        # The predictor installs DejaVu. Use Pillow's font on other hosts.
         label_font = ImageFont.load_default(size=font_size)
     rendered_region_ids: set[str] = set()
     for region in regions:

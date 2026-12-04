@@ -1,7 +1,13 @@
 from datetime import datetime
+import logging
 from pathlib import Path
 
-from app.core.storage import upload_file_to_minio
+from app.core.config import settings
+from app.core.storage import upload_file_to_minio, upload_object_bytes
+from app.services.solar_event_overlay import fetch_actual_flare_regions, render_actual_flare_overlay
+
+
+logger = logging.getLogger(__name__)
 
 
 ATTRIBUTION_METHOD_NAMES = {
@@ -131,6 +137,26 @@ def _build_ar_patches(
     return active_regions
 
 
+def _store_actual_flare_overlay(requested_at: datetime, final_hulls_path: str | None) -> dict:
+    regions, status = fetch_actual_flare_regions(settings.solar_events_service_url, requested_at)
+    actual_events = {"regions": regions, "status": status, "overlay_path": None}
+    if not regions:
+        return actual_events
+
+    try:
+        if not final_hulls_path:
+            raise FileNotFoundError("Final candidate overlay is missing")
+        source = Path(final_hulls_path)
+        overlay = render_actual_flare_overlay(source.read_bytes(), regions)
+        filename = f"{source.stem}_actual_flare_events.png"
+        key = _build_object_name(requested_at, "heat_maps", filename)
+        actual_events["overlay_path"] = upload_object_bytes(overlay, key, "image/png")
+    except Exception as error:
+        logger.warning("Could not store the actual-flare overlay for %s: %s", requested_at, error)
+        actual_events["status"] = "overlay_unavailable"
+    return actual_events
+
+
 def upload_pipeline_artifacts(requested_at: datetime, result: dict) -> dict:
     artifact_dirs = result.get("artifact_dirs", {})
     jp2_stem = Path(result["image_path"]).stem if result.get("image_path") else None
@@ -204,6 +230,7 @@ def upload_pipeline_artifacts(requested_at: datetime, result: dict) -> dict:
         )
 
     return {
+        "actual_events": _store_actual_flare_overlay(requested_at, final_hulls_path),
         "jp2_object_path": None,
         "full_disk_image_path": jpg_object_path,
         "heatmaps": heatmaps,
