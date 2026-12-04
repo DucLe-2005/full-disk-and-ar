@@ -207,9 +207,8 @@ make prod-backfill START_TIME=2026-01-01 END_TIME=2026-01-07
 1. On Linux, install Git, Make, Node.js 22, Python 3.10+, and Docker with Compose. Clone the repo:
 
    ```sh
-   sudo install -d -o "$(id -un)" /opt/flare-dashboard
-   git clone https://github.com/DucLe-2005/full-disk-and-ar.git /opt/flare-dashboard
-   cd /opt/flare-dashboard
+   git clone https://github.com/DucLe-2005/full-disk-and-ar.git "$HOME/flare-dashboard"
+   cd "$HOME/flare-dashboard"
    cp .env.prod.example .env
    ```
 
@@ -225,11 +224,11 @@ make prod-backfill START_TIME=2026-01-01 END_TIME=2026-01-07
 
 3. In GitHub **Settings → Pages**, select **Deploy from a branch**, then **gh-pages** and **/ (root)**.
 
-4. When ready to run hourly, configure GitHub write credentials and Git identity for the systemd service account (root by default), then enable the timer:
+4. Run `crontab -e` and add this line to publish at five minutes past each hour:
 
-   ```sh
-   sudo install -m 0644 deploy/systemd/flare-forecast.service deploy/systemd/flare-forecast.timer /etc/systemd/system/
-   sudo install -D -m 0644 deploy/systemd/flare-forecast.service.d/pages.conf /etc/systemd/system/flare-forecast.service.d/pages.conf
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now flare-forecast.timer
+   ```cron
+   5 * * * * cd "$HOME/flare-dashboard" && make pages-update >> "$HOME/flare-pages.log" 2>&1
    ```
+
+   Use the same account that can run Docker and push to GitHub without prompts.
+   If needed, set `PATH` and your rootless Docker socket (`DOCKER_HOST`) in the crontab.
