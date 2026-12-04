@@ -21,3 +21,8 @@ models/
 prediction/modeling/**/trained_models/**
 !prediction/modeling/full_disk/trained_models/new-fold1.pth
 !prediction/modeling/active_region/trained_models/mobilenet/best_loss_ce.pth
+
+web-pages/out/
+.pages-git/
+.pages-git.lock
+.env.pages

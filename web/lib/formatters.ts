@@ -1,4 +1,4 @@
-function parseDate(value: string) {
+export function parseDate(value: string) {
   const normalizedValue = value.replace(" ", "T");
   const hasTimeZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalizedValue);
   const date = new Date(hasTimeZone ? normalizedValue : `${normalizedValue}Z`);

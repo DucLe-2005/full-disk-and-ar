@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
@@ -11,13 +9,13 @@ import { Metric, PaginationControls, PredictionCard, PredictionRow, ProbabilityB
 import { PAGE_SIZE } from "@/lib/constants";
 import { formatDateTime, percent, predictionTone } from "@/lib/formatters";
 import type { ClassFilter, LoadState, ViewMode } from "@/types/dashboard";
-import type { Prediction, PredictionHistoryPage } from "@/types/prediction";
+import type { Prediction, PredictionSource } from "@/types/prediction";
 
 function findHeatmap(prediction: Prediction, methodName: string) {
   return prediction.heatmaps.find((heatmap) => heatmap.method_name === methodName)?.image_path;
 }
 
-export function SolarDashboard() {
+export function SolarDashboard({ source }: { source: PredictionSource }) {
   const [history, setHistory] = useState<Prediction[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedDetail, setSelectedDetail] = useState<Prediction | null>(null);
@@ -35,7 +33,6 @@ export function SolarDashboard() {
   const [page, setPage] = useState(1);
   const [totalRecords, setTotalRecords] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const detailRequestId = useRef(0);
   const pinnedPrediction = useRef<string | null>(null);
 
   useEffect(() => {
@@ -62,15 +59,7 @@ export function SolarDashboard() {
             params.set("predicted_class", classFilter === "flare" ? "1" : "0");
           }
         }
-        const response = await fetch(`/api/history?${params.toString()}`, {
-          cache: "no-store",
-          signal: controller.signal
-        });
-        if (!response.ok) {
-          const body = await response.json().catch(() => ({}));
-          throw new Error(body.detail ?? `History request failed with ${response.status}`);
-        }
-        const data = (await response.json()) as PredictionHistoryPage;
+        const data = await source.loadHistory(params, controller.signal);
         if (controller.signal.aborted) return;
         setHistory(data.items);
         setTotalRecords(data.total);
@@ -97,7 +86,7 @@ export function SolarDashboard() {
       window.clearTimeout(initial);
       window.clearInterval(interval);
     };
-  }, [classFilter, live, page, rangeEnd, rangeRequestVersion, rangeStart]);
+  }, [classFilter, live, page, rangeEnd, rangeRequestVersion, rangeStart, source]);
 
   function switchFeed(nextLive: boolean) {
     if (nextLive === live) return;
@@ -142,33 +131,18 @@ export function SolarDashboard() {
   }, [history, selectedDetail, selectedId]);
 
   useEffect(() => {
-    const requestId = ++detailRequestId.current;
-    if (!selectedId) {
-      setSelectedDetail(null);
-      setSelectedRegionRank(null);
-      return;
-    }
-
-    setSelectedRegionRank(null);
     setSelectedDetail(null);
-    void (async () => {
-      try {
-        const response = await fetch(`/api/history/${encodeURIComponent(selectedId)}`, {
-          cache: "no-store"
-        });
-        if (!response.ok) {
-          throw new Error(`Prediction detail request failed with ${response.status}`);
-        }
-        const detail = (await response.json()) as Prediction;
-        if (requestId === detailRequestId.current) {
-          setSelectedDetail(detail);
-        }
-      } catch {
-        // The history item remains visible if the supplemental detail request
-        // or solar-events service is temporarily unavailable.
-      }
-    })();
-  }, [selectedId]);
+    setSelectedRegionRank(null);
+    if (!selectedId) return;
+
+    const controller = new AbortController();
+    void source.loadDetail(selectedId, controller.signal).then((detail) => {
+      if (!controller.signal.aborted) setSelectedDetail(detail);
+    }).catch(() => {
+      // Keep the history entry visible if its details are temporarily unavailable.
+    });
+    return () => controller.abort();
+  }, [selectedId, source]);
 
   const attributionPaths = selectedPrediction
     ? {
@@ -338,7 +312,7 @@ export function SolarDashboard() {
           </div>
 
           {historyState === "loading" && !history.length ? <div className="emptyState">Loading predictions</div> : null}
-          {historyState === "error" && !history.length ? <div className="emptyState">API unavailable</div> : null}
+          {historyState === "error" && !history.length ? <div className="emptyState">Forecasts unavailable</div> : null}
           {!history.length && historyState === "idle" ? <div className="emptyState">No predictions stored</div> : null}
 
           <div className="historyList">

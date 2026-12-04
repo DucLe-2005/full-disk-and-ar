@@ -47,3 +47,8 @@ export type PredictionHistoryPage = {
   total: number;
   total_pages: number;
 };
+
+export type PredictionSource = {
+  loadHistory(params: URLSearchParams, signal: AbortSignal): Promise<PredictionHistoryPage>;
+  loadDetail(id: string, signal: AbortSignal): Promise<Prediction>;
+};

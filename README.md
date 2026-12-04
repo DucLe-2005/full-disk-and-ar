@@ -200,3 +200,44 @@ make backfill START_TIME=2026-01-01 END_TIME=2026-01-07
 # Production
 make prod-backfill START_TIME=2026-01-01 END_TIME=2026-01-07
 ```
+
+### GitHub Pages demo
+
+The demo in `web-pages/` shares the dashboard with `web/` and reads a static
+forecast snapshot. Build it from the code checkout using the web app's
+dependencies:
+
+```sh
+npm --prefix web ci
+npm --prefix web run build:pages
+python3 deploy/pages/publish.py
+```
+
+The build uses `/full-disk-and-ar` as its URL prefix. Set `PAGES_BASE_PATH`
+if you publish under another path. The publisher pushes only generated files
+to `gh-pages`. In the repository's **Settings → Pages**, choose **Deploy from
+a branch**, then **gh-pages** and **/ (root)**. Running the site publish command
+again updates the frontend and preserves the current forecast snapshot.
+
+On the Linux prediction host, install `deploy/pages/` beside
+`docker-compose.prod.yml` in `/opt/flare-dashboard`. Use production images from
+a release containing the exporter. The account running the hourly service
+needs Python 3.10+, Git identity, and a GitHub credential with write access
+to the repository. The Git remote and publish directories are defined in
+`deploy/pages/publish.py`.
+
+Install the Pages override after installing the forecast timer and service:
+
+```sh
+sudo install -D -m 0644 deploy/systemd/flare-forecast.service.d/pages.conf /etc/systemd/system/flare-forecast.service.d/pages.conf
+sudo systemctl daemon-reload
+sudo systemctl start flare-forecast.service
+```
+
+On each run, the host attempts to refresh the observed solar-event catalog,
+runs the predictor for the current hour, rechecks the preceding three hours
+for late imagery, and exports up to 24 successful forecasts from PostgreSQL
+and MinIO. The push replaces the live `data/` snapshot in one commit,
+including removal of the oldest forecast folders. Earlier commits still
+contain previously published images. The annotated image reflects the
+catalog at prediction time.

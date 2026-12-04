@@ -36,3 +36,8 @@ CLAUDE.md
 
 
 /solar-events-service/noaa_data/
+
+# Generated GitHub Pages publishing state
+/.pages-git/
+/.pages-git.lock
+/.env.pages
