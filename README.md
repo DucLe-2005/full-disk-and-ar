@@ -155,9 +155,10 @@ git lfs pull
 make up
 ```
 
-Open the [dashboard](http://localhost:3000). Startup syncs observed flare
-locations and missing forecasts for the last 24 completed UTC hours.
-Hours awaiting a magnetogram are logged and can be retried on the next run.
+Open the [dashboard](http://localhost:3000). Use `make backfill` to populate historical forecasts.
+
+Use `make down` to remove the containers and keep their stored data.
+Use `make purge` to also delete the Compose data volumes.
 
 ### Production deployment
 
@@ -203,41 +204,32 @@ make prod-backfill START_TIME=2026-01-01 END_TIME=2026-01-07
 
 ### GitHub Pages demo
 
-The demo in `web-pages/` shares the dashboard with `web/` and reads a static
-forecast snapshot. Build it from the code checkout using the web app's
-dependencies:
+1. On Linux, install Git, Make, Node.js 22, Python 3.10+, and Docker with Compose. Clone the repo:
 
-```sh
-npm --prefix web ci
-npm --prefix web run build:pages
-python3 deploy/pages/publish.py
-```
+   ```sh
+   sudo install -d -o "$(id -un)" /opt/flare-dashboard
+   git clone https://github.com/DucLe-2005/full-disk-and-ar.git /opt/flare-dashboard
+   cd /opt/flare-dashboard
+   cp .env.prod.example .env
+   ```
 
-The build uses `/full-disk-and-ar` as its URL prefix. Set `PAGES_BASE_PATH`
-if you publish under another path. The publisher pushes only generated files
-to `gh-pages`. In the repository's **Settings → Pages**, choose **Deploy from
-a branch**, then **gh-pages** and **/ (root)**. Running the site publish command
-again updates the frontend and preserves the current forecast snapshot.
+2. Set the database and MinIO passwords in `.env`, and set `IMAGE_TAG` to a published release that includes the Pages exporter. Configure your Git identity and GitHub write credentials, then run:
 
-On the Linux prediction host, install `deploy/pages/` beside
-`docker-compose.prod.yml` in `/opt/flare-dashboard`. Use production images from
-a release containing the exporter. The account running the hourly service
-needs Python 3.10+, Git identity, and a GitHub credential with write access
-to the repository. The Git remote and publish directories are defined in
-`deploy/pages/publish.py`.
+   ```sh
+   make prod-pull
+   make prod-up
+   make pages-build
+   make pages-publish
+   make pages-update
+   ```
 
-Install the Pages override after installing the forecast timer and service:
+3. In GitHub **Settings → Pages**, select **Deploy from a branch**, then **gh-pages** and **/ (root)**.
 
-```sh
-sudo install -D -m 0644 deploy/systemd/flare-forecast.service.d/pages.conf /etc/systemd/system/flare-forecast.service.d/pages.conf
-sudo systemctl daemon-reload
-sudo systemctl start flare-forecast.service
-```
+4. When ready to run hourly, configure GitHub write credentials and Git identity for the systemd service account (root by default), then enable the timer:
 
-On each run, the host attempts to refresh the observed solar-event catalog,
-runs the predictor for the current hour, rechecks the preceding three hours
-for late imagery, and exports up to 24 successful forecasts from PostgreSQL
-and MinIO. The push replaces the live `data/` snapshot in one commit,
-including removal of the oldest forecast folders. Earlier commits still
-contain previously published images. The annotated image reflects the
-catalog at prediction time.
+   ```sh
+   sudo install -m 0644 deploy/systemd/flare-forecast.service deploy/systemd/flare-forecast.timer /etc/systemd/system/
+   sudo install -D -m 0644 deploy/systemd/flare-forecast.service.d/pages.conf /etc/systemd/system/flare-forecast.service.d/pages.conf
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now flare-forecast.timer
+   ```
